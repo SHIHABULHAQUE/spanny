@@ -1,0 +1,41 @@
+# Render Blueprint: dev/staging API for the app developers.
+# Render dashboard → New → Blueprint → pick this repo. It asks for DATABASE_URL (Neon, pooled).
+services:
+  - type: web
+    name: spanny-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true # every push to the branch redeploys
+    envVars:
+      # staging = Swagger /docs on, fixed OTP allowed, HS256 JWT. Never use for real users.
+      - key: NODE_ENV
+        value: staging
+      - key: PORT
+        value: '3000'
+      - key: API_PORT
+        value: '3000'
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_URL
+        sync: false # paste the Neon pooled URL (…-pooler…&pgbouncer=true) when prompted
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: spanny-redis
+          property: connectionString
+      - key: OTP_PEPPER
+        generateValue: true
+      - key: OTP_FIXED_CODE
+        value: '1111'
+      - key: CORS_ORIGINS
+        value: ''
+
+  - type: keyvalue
+    name: spanny-redis
+    plan: free
+    region: singapore
+    ipAllowList: [] # only reachable from Render services in this account
+    maxmemoryPolicy: noeviction # required by BullMQ

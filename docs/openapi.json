@@ -1,0 +1,561 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/v1/auth/otp/send": {
+      "post": {
+        "description": "Rate limits: one OTP per 120 s per number (OTP_COOLDOWN), max 3 per 30 min (OTP_SEND_LIMIT). In development the OTP is always 1111 and no SMS is sent.",
+        "operationId": "AuthController_sendOtp_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendOtpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid phone or app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "OTP_COOLDOWN or OTP_SEND_LIMIT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Step 1: send OTP to a mobile number",
+        "tags": [
+          "Auth (mobile + OTP)"
+        ]
+      }
+    },
+    "/v1/auth/otp/verify": {
+      "post": {
+        "description": "OTP is valid for 5 minutes and allows 5 attempts.",
+        "operationId": "AuthController_verifyOtp_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OTP_INVALID (with attemptsLeft) or OTP_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_BLOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "OTP_ATTEMPTS_EXCEEDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Step 2: verify OTP and log in (creates the account on first login)",
+        "tags": [
+          "Auth (mobile + OTP)"
+        ]
+      }
+    },
+    "/v1/auth/token/refresh": {
+      "post": {
+        "description": "Returns a NEW refreshToken as well; replace the stored one. Reusing an old refresh token ends the session (SESSION_INVALID) and the user must log in again.",
+        "operationId": "AuthController_refresh_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_INVALID → go to login screen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get a new access token when the old one expires (401)",
+        "tags": [
+          "Auth (mobile + OTP)"
+        ]
+      }
+    },
+    "/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_me_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Current logged-in user (customer or provider)",
+        "tags": [
+          "Auth (mobile + OTP)"
+        ]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Log out this device (access and refresh tokens stop working)",
+        "tags": [
+          "Auth (mobile + OTP)"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Spanny API",
+    "description": "Login flow: POST /v1/auth/otp/send → POST /v1/auth/otp/verify → use accessToken as \"Authorization: Bearer <token>\". On 401 call /v1/auth/token/refresh once, then retry. Errors carry a machine-readable `code`. Click \"Authorize\" to try protected routes here.",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "SendOtpDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "9876543210",
+            "description": "10-digit Indian mobile number, no +91"
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "provider"
+            ],
+            "example": "customer",
+            "description": "Which app is logging in"
+          }
+        },
+        "required": [
+          "phone",
+          "app"
+        ]
+      },
+      "SendOtpResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "OTP sent"
+          },
+          "expiresInSec": {
+            "type": "number",
+            "example": 300,
+            "description": "OTP is valid for this many seconds"
+          },
+          "resendAfterSec": {
+            "type": "number",
+            "example": 120,
+            "description": "Show a resend timer for this many seconds"
+          }
+        },
+        "required": [
+          "message",
+          "expiresInSec",
+          "resendAfterSec"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 400
+          },
+          "error": {
+            "type": "string",
+            "example": "BAD_REQUEST"
+          },
+          "message": {
+            "type": "object",
+            "example": "Incorrect OTP"
+          },
+          "code": {
+            "type": "string",
+            "example": "OTP_INVALID",
+            "description": "Machine-readable reason: OTP_COOLDOWN, OTP_SEND_LIMIT, OTP_EXPIRED, OTP_INVALID, OTP_ATTEMPTS_EXCEEDED, ACCOUNT_BLOCKED, SESSION_INVALID, SESSION_REVOKED"
+          },
+          "attemptsLeft": {
+            "type": "number",
+            "example": 4,
+            "description": "with OTP_INVALID"
+          },
+          "retryAfterSec": {
+            "type": "number",
+            "example": 87,
+            "description": "with OTP_COOLDOWN / OTP_SEND_LIMIT"
+          },
+          "path": {
+            "type": "string",
+            "example": "/v1/auth/otp/verify"
+          },
+          "timestamp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "statusCode",
+          "error",
+          "message",
+          "path",
+          "timestamp"
+        ]
+      },
+      "VerifyOtpDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "9876543210",
+            "description": "10-digit Indian mobile number, no +91"
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "provider"
+            ],
+            "example": "customer",
+            "description": "Which app is logging in"
+          },
+          "otp": {
+            "type": "string",
+            "example": "1111",
+            "description": "4-digit OTP (fixed to 1111 in development)"
+          },
+          "rememberMe": {
+            "type": "boolean",
+            "default": true,
+            "description": "true → refresh token lasts 90 days, false → 1 day"
+          },
+          "deviceName": {
+            "type": "string",
+            "example": "Pixel 8",
+            "description": "Shown in \"logged-in devices\""
+          }
+        },
+        "required": [
+          "phone",
+          "app",
+          "otp"
+        ]
+      },
+      "UserResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "7b0c6f9e-3f5e-4a59-9a3b-1a2b3c4d5e6f"
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "provider"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "example": "9876543210"
+          },
+          "name": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "customer only"
+          },
+          "language": {
+            "type": "string",
+            "example": "en",
+            "description": "customer only"
+          },
+          "referralCode": {
+            "type": "string",
+            "example": "SP7KQ2MX",
+            "description": "customer only"
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE",
+            "description": "customer: ACTIVE | BLOCKED; provider: ONBOARDING | PENDING_REVIEW | APPROVED | REJECTED | SUSPENDED"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "app",
+          "phone",
+          "name",
+          "status",
+          "createdAt"
+        ]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "accessToken": {
+            "type": "string",
+            "description": "Send as header: Authorization: Bearer <accessToken>"
+          },
+          "accessTokenExpiresInSec": {
+            "type": "number",
+            "example": 900,
+            "description": "Access token lifetime in seconds (15 min)"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Store securely; use it to get a new accessToken. Rotates on every refresh."
+          },
+          "refreshTokenExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2027-03-29T10:00:00.000Z"
+          },
+          "isNewUser": {
+            "type": "boolean",
+            "description": "true on first login → show the profile / onboarding screens"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserResponse"
+          }
+        },
+        "required": [
+          "tokenType",
+          "accessToken",
+          "accessTokenExpiresInSec",
+          "refreshToken",
+          "refreshTokenExpiresAt",
+          "isNewUser",
+          "user"
+        ]
+      },
+      "RefreshTokenDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "description": "The refreshToken from the last login or refresh"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      },
+      "AuthTokensResponse": {
+        "type": "object",
+        "properties": {
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "accessToken": {
+            "type": "string",
+            "description": "Send as header: Authorization: Bearer <accessToken>"
+          },
+          "accessTokenExpiresInSec": {
+            "type": "number",
+            "example": 900,
+            "description": "Access token lifetime in seconds (15 min)"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Store securely; use it to get a new accessToken. Rotates on every refresh."
+          },
+          "refreshTokenExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2027-03-29T10:00:00.000Z"
+          }
+        },
+        "required": [
+          "tokenType",
+          "accessToken",
+          "accessTokenExpiresInSec",
+          "refreshToken",
+          "refreshTokenExpiresAt"
+        ]
+      },
+      "MessageResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Logged out"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      }
+    }
+  }
+}
